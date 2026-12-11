@@ -5,6 +5,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <meta name="theme-color" content="#0f9d76">
 <title>ورشتي | Warchati</title>
+<link rel="manifest" href="manifest.json">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
 <link rel="icon" type="image/png" sizes="32x32" href="mi-icono.png">
 <link rel="apple-touch-icon" href="mi-icono.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -723,6 +726,41 @@ input[type="date"]::-webkit-calendar-picker-indicator{cursor:pointer;opacity:.6}
   </div>
 </div>
 
+<!-- EDIT MAINTENANCE MODAL -->
+<div id="editMaintModal" class="modal">
+  <div class="modal-card">
+    <h3 data-tr="تعديل سجل الصيانة">تعديل سجل الصيانة</h3>
+    <p data-tr="قم بتحديث بيانات الصيانة ثم اضغط حفظ.">قم بتحديث بيانات الصيانة ثم اضغط حفظ.</p>
+    <div class="field">
+      <label class="field-label" for="editMaintType" data-tr="نوع الصيانة">نوع الصيانة</label>
+      <select id="editMaintType"></select>
+    </div>
+    <div class="form-grid">
+      <div class="field">
+        <label class="field-label" for="editMaintKm" data-tr="العداد الحالي">العداد الحالي</label>
+        <input type="number" id="editMaintKm" min="0" step="1" inputmode="numeric">
+      </div>
+      <div class="field">
+        <label class="field-label" for="editMaintCost" data-tr="التكلفة (ر.س)">التكلفة (ر.س)</label>
+        <input type="number" id="editMaintCost" min="0" step="0.01" inputmode="decimal">
+      </div>
+    </div>
+    <div class="field">
+      <label class="field-label" for="editMaintDate" data-tr="التاريخ">التاريخ</label>
+      <input type="date" id="editMaintDate">
+    </div>
+    <div class="field">
+      <label class="field-label" for="editMaintDesc" data-tr="ملاحظات">ملاحظات</label>
+      <textarea id="editMaintDesc" rows="2"></textarea>
+    </div>
+    <input type="hidden" id="editMaintId">
+    <div class="modal-actions">
+      <button type="button" class="btn btn-ghost" id="closeEditMaintModalBtn" data-tr="إلغاء">إلغاء</button>
+      <button type="button" class="btn btn-primary" id="saveEditMaintBtn"><i class="fa-solid fa-check"></i><span data-tr="حفظ">حفظ</span></button>
+    </div>
+  </div>
+</div>
+
 <script>
 /* =========================================================
    Warchati — App script
@@ -948,7 +986,23 @@ const I18N = {
     'الصيانات': 'Maintenance',
     'العداد (كم)': 'Odometer (km)',
     'التكلفة (SAR)': 'Cost (SAR)',
-    'المصروفات (SAR)': 'Expenses (SAR)'
+    'المصروفات (SAR)': 'Expenses (SAR)',
+    'العداد لم يتغير': 'Odometer unchanged.',
+    'العداد الجديد ({new}) أقل من الحالي ({current}). هل تريد تصحيح العداد؟': 'The new odometer ({new}) is lower than the current one ({current}). Correct the odometer?',
+    'إعادة تسمية': 'Rename',
+    'اسم المركبة الجديد': 'New vehicle name',
+    'تم تحديث اسم المركبة': 'Vehicle name updated.',
+    'خطأ في تحديث اسم المركبة: ': 'Error updating vehicle name: ',
+    'هل أنت متأكد من حذف المركبة "{name}"؟ سيتم حذف سجلات صيانتها أيضاً.': 'Are you sure you want to delete "{name}"? Its maintenance records will also be deleted.',
+    'تم حذف المركبة': 'Vehicle deleted.',
+    'خطأ في حذف المركبة: ': 'Error deleting vehicle: ',
+    'لا يوجد سجل': 'No record',
+    'لا يوجد سجل سابق': 'No previous record',
+    'تعديل سجل الصيانة': 'Edit maintenance record',
+    'قم بتحديث بيانات الصيانة ثم اضغط حفظ.': 'Update the maintenance details, then press Save.',
+    'تم تحديث سجل الصيانة': 'Maintenance record updated.',
+    'خطأ في تحديث سجل الصيانة: ': 'Error updating maintenance record: ',
+    'تعذر العثور على السجل': 'Record not found.'
   }
 };
 
@@ -1413,17 +1467,24 @@ async function logout() {
 /* ---------- Frequencies ---------- */
 function getLastKmForType(type) {
   const records = AppState.maintenances.filter((record) => record.type === type);
-  if (!records.length) return 0;
+  if (!records.length) return null;
   return Math.max(...records.map((record) => Number(record.kilometers) || 0));
+}
+
+function hasServiceHistory(type) {
+  return getLastKmForType(type) !== null;
 }
 
 function getNextKmForType(type) {
   const frequency = Number(AppState.frequencies[type]) || 10000;
-  return getLastKmForType(type) + frequency;
+  const lastKm = getLastKmForType(type);
+  // No history: use current odometer as baseline to avoid false "overdue" alerts.
+  const baseline = lastKm === null ? (Number(AppState.vehicleKm) || 0) : lastKm;
+  return baseline + frequency;
 }
 
 function getKmRemaining(type) {
-  return Math.max(0, getNextKmForType(type) - AppState.vehicleKm);
+  return getNextKmForType(type) - (Number(AppState.vehicleKm) || 0);
 }
 
 function toggleFrequencyTable() {
@@ -1467,6 +1528,7 @@ function editType(type) {
 
 function closeModal() {
   document.getElementById('typeModal')?.classList.remove('active');
+  document.getElementById('editMaintModal')?.classList.remove('active');
 }
 
 async function saveType() {
@@ -1671,6 +1733,12 @@ function renderVehiclesList() {
       <button type="button" class="btn btn-primary" id="changeVehicleBtn">
         <i class="fa-solid fa-arrow-left-right"></i><span>${escapeHtml(tf('تغيير المركبة'))}</span>
       </button>
+      <button type="button" class="btn btn-ghost" id="renameVehicleBtn">
+        <i class="fa-solid fa-pen"></i><span>${escapeHtml(tf('إعادة تسمية'))}</span>
+      </button>
+      <button type="button" class="btn btn-ghost" id="deleteVehicleBtn" style="color:#e11d48;border-color:#fecdd3">
+        <i class="fa-solid fa-trash"></i><span>${escapeHtml(tf('حذف'))}</span>
+      </button>
     </div>
   `;
 
@@ -1682,6 +1750,14 @@ function renderVehiclesList() {
   };
   select?.addEventListener('change', handler);
   button?.addEventListener('click', handler);
+  document.getElementById('renameVehicleBtn')?.addEventListener('click', () => {
+    const value = select ? select.value : AppState.currentVehicleId;
+    if (value) renameVehicle(value);
+  });
+  document.getElementById('deleteVehicleBtn')?.addEventListener('click', () => {
+    const value = select ? select.value : AppState.currentVehicleId;
+    if (value) deleteVehicle(value);
+  });
 }
 
 async function addVehicle(name = null) {
@@ -1717,6 +1793,82 @@ async function changeVehicle(vehicleId) {
   await loadVehicleData();
   renderVehiclesList();
   showToast(tf('تم التبديل إلى المركبة المحددة'));
+}
+
+async function renameVehicle(vehicleId) {
+  const vehicle = AppState.vehicles.find((item) => String(item.id) === String(vehicleId));
+  if (!vehicle) return;
+  const nextName = window.prompt(tf('اسم المركبة الجديد'), vehicle.name || '');
+  if (nextName === null) return;
+  const trimmed = nextName.trim();
+  if (!trimmed) {
+    showToast(tf('الرجاء إدخال اسم المركبة'), 'error');
+    return;
+  }
+  if (trimmed === vehicle.name) return;
+
+  try {
+    const { error } = await supabaseClient
+      .from('vehicles')
+      .update({ name: trimmed })
+      .eq('id', vehicleId)
+      .eq('user_id', AppState.currentUserId);
+    if (error) throw error;
+
+    vehicle.name = trimmed;
+    if (String(AppState.currentVehicleId) === String(vehicleId)) {
+      syncVehicleHeader();
+    }
+    renderVehiclesList();
+    showToast(tf('تم تحديث اسم المركبة'));
+  } catch (error) {
+    console.error('Rename vehicle error:', error);
+    showToast(tf('خطأ في تحديث اسم المركبة: ') + (error.message || ''), 'error');
+  }
+}
+
+async function deleteVehicle(vehicleId) {
+  const vehicle = AppState.vehicles.find((item) => String(item.id) === String(vehicleId));
+  if (!vehicle) return;
+  const confirmed = window.confirm(
+    tf('هل أنت متأكد من حذف المركبة "{name}"؟ سيتم حذف سجلات صيانتها أيضاً.', { name: vehicle.name || '' })
+  );
+  if (!confirmed) return;
+
+  try {
+    const { error: maintError } = await supabaseClient
+      .from('maintenances')
+      .delete()
+      .eq('vehicle_id', vehicleId)
+      .eq('user_id', AppState.currentUserId);
+    if (maintError) throw maintError;
+
+    const { error } = await supabaseClient
+      .from('vehicles')
+      .delete()
+      .eq('id', vehicleId)
+      .eq('user_id', AppState.currentUserId);
+    if (error) throw error;
+
+    AppState.vehicles = AppState.vehicles.filter((item) => String(item.id) !== String(vehicleId));
+
+    if (!AppState.vehicles.length) {
+      const created = await createVehicleRow(AppState.profileVehicleName || tf('سيارتي'));
+      if (created) AppState.vehicles.push(created);
+    }
+
+    if (String(AppState.currentVehicleId) === String(vehicleId)) {
+      AppState.currentVehicleId = AppState.vehicles[0].id;
+      await loadVehicleData();
+    } else {
+      renderVehiclesList();
+    }
+
+    showToast(tf('تم حذف المركبة'));
+  } catch (error) {
+    console.error('Delete vehicle error:', error);
+    showToast(tf('خطأ في حذف المركبة: ') + (error.message || ''), 'error');
+  }
 }
 
 async function loadVehicleData() {
@@ -1764,7 +1916,6 @@ async function loadVehicleData() {
 
     updateDisplay();
     updateChart();
-    await checkAndSendReminders();
   } catch (error) {
     console.error('Load vehicle data error:', error);
     showToast(tf('خطأ في تحميل بيانات المركبة: ') + (error.message || ''), 'error');
@@ -1779,9 +1930,18 @@ async function updateTotalKilometers() {
     showToast(tf('الرجاء إدخال قيمة صحيحة'), 'error');
     return;
   }
-  if (newKm <= AppState.vehicleKm) {
-    showToast(tf('الرجاء إدخال قيمة أكبر من {value}', { value: formatNumber(AppState.vehicleKm) }), 'error');
+  if (newKm === AppState.vehicleKm) {
+    showToast(tf('العداد لم يتغير'), 'info');
     return;
+  }
+  if (newKm < AppState.vehicleKm) {
+    const confirmed = window.confirm(
+      tf('العداد الجديد ({new}) أقل من الحالي ({current}). هل تريد تصحيح العداد؟', {
+        new: formatNumber(newKm),
+        current: formatNumber(AppState.vehicleKm)
+      })
+    );
+    if (!confirmed) return;
   }
 
   try {
@@ -1836,10 +1996,6 @@ async function addMaintenance() {
     showToast(tf('الرجاء إدخال عداد صحيح'), 'error');
     return;
   }
-  if (kilometers < AppState.vehicleKm) {
-    showToast(tf('العداد يجب أن يكون ≥ {value} km', { value: formatNumber(AppState.vehicleKm) }), 'error');
-    return;
-  }
   if (cost < 0) {
     showToast(tf('التكلفة يجب أن تكون قيمة موجبة'), 'error');
     return;
@@ -1878,7 +2034,6 @@ async function addMaintenance() {
     updateDisplay();
     updateChart();
     showToast(tf('تم تسجيل الصيانة ومزامنتها مع السحاب'));
-    await checkAndSendReminders();
   } catch (error) {
     console.error('Add maintenance error:', error);
     showToast(tf('خطأ في تسجيل الصيانة: ') + (error.message || ''), 'error');
@@ -1900,6 +2055,101 @@ async function deleteMaintenance(id) {
   } catch (error) {
     console.error('Delete maintenance error:', error);
     showToast(tf('خطأ في حذف السجل: ') + (error.message || ''), 'error');
+  }
+}
+
+function openEditMaintModal(id) {
+  const record = AppState.maintenances.find((item) => String(item.id) === String(id));
+  if (!record) {
+    showToast(tf('تعذر العثور على السجل'), 'error');
+    return;
+  }
+
+  const typeSelect = document.getElementById('editMaintType');
+  fillTypeSelect(typeSelect, 'اختر نوع الصيانة');
+  if (typeSelect) {
+    if (record.type && !Array.from(typeSelect.options).some((o) => o.value === record.type)) {
+      typeSelect.add(new Option(typeLabel(record.type), record.type));
+    }
+    typeSelect.value = record.type || '';
+  }
+
+  const kmInput = document.getElementById('editMaintKm');
+  const costInput = document.getElementById('editMaintCost');
+  const dateInput = document.getElementById('editMaintDate');
+  const descInput = document.getElementById('editMaintDesc');
+  const idInput = document.getElementById('editMaintId');
+
+  if (kmInput) kmInput.value = Number(record.kilometers) || 0;
+  if (costInput) costInput.value = (Number(record.cost) || 0).toFixed(2);
+  if (dateInput) dateInput.value = record.date || todayISO();
+  if (descInput) descInput.value = record.description || '';
+  if (idInput) idInput.value = String(record.id);
+
+  document.getElementById('editMaintModal')?.classList.add('active');
+}
+
+function closeEditMaintModal() {
+  document.getElementById('editMaintModal')?.classList.remove('active');
+}
+
+async function saveEditedMaintenance() {
+  const id = document.getElementById('editMaintId')?.value;
+  const type = document.getElementById('editMaintType')?.value || '';
+  const kilometers = parseInt(document.getElementById('editMaintKm')?.value, 10);
+  const cost = parseFloat(document.getElementById('editMaintCost')?.value) || 0;
+  const date = document.getElementById('editMaintDate')?.value || todayISO();
+  const description = (document.getElementById('editMaintDesc')?.value || '').trim();
+
+  if (!id) return;
+  if (!type) {
+    showToast(tf('اختر نوع الصيانة'), 'error');
+    return;
+  }
+  if (Number.isNaN(kilometers) || kilometers < 0) {
+    showToast(tf('الرجاء إدخال عداد صحيح'), 'error');
+    return;
+  }
+  if (cost < 0) {
+    showToast(tf('التكلفة يجب أن تكون قيمة موجبة'), 'error');
+    return;
+  }
+
+  try {
+    const { data, error } = await supabaseClient
+      .from('maintenances')
+      .update({ type, kilometers, cost, date, description })
+      .eq('id', id)
+      .eq('user_id', AppState.currentUserId)
+      .eq('vehicle_id', AppState.currentVehicleId)
+      .select()
+      .single();
+    if (error) throw error;
+
+    const idx = AppState.maintenances.findIndex((item) => String(item.id) === String(id));
+    if (idx !== -1) AppState.maintenances[idx] = data || { ...AppState.maintenances[idx], type, kilometers, cost, date, description };
+
+    // Keep vehicle odometer in sync with the highest recorded/known km (never auto-lower below current).
+    const maxMaintKm = AppState.maintenances.reduce((max, item) => Math.max(max, Number(item.kilometers) || 0), 0);
+    if (maxMaintKm > AppState.vehicleKm) {
+      const { error: kmError } = await supabaseClient
+        .from('vehicles')
+        .update({ current_km: maxMaintKm, last_update: todayISO() })
+        .eq('id', AppState.currentVehicleId);
+      if (kmError) throw kmError;
+      AppState.vehicleKm = maxMaintKm;
+      AppState.lastKmDate = todayISO();
+      const vehicle = getCurrentVehicle();
+      if (vehicle) { vehicle.current_km = maxMaintKm; vehicle.last_update = AppState.lastKmDate; }
+    }
+
+    closeEditMaintModal();
+    updateDisplay();
+    updateChart();
+    showToast(tf('تم تحديث سجل الصيانة'));
+  } catch (error) {
+    console.error('Update maintenance error:', error);
+    showToast(tf('خطأ في تحديث سجل الصيانة: ') + (error.message || ''), 'error');
   }
 }
 
@@ -1998,6 +2248,7 @@ function renderFrequencyTable() {
   const rows = types.map((type) => {
     const frequency = Number(AppState.frequencies[type]) || 10000;
     const lastKm = getLastKmForType(type);
+    const hasHistory = hasServiceHistory(type);
     const nextKm = getNextKmForType(type);
     const remaining = getKmRemaining(type);
 
@@ -2005,7 +2256,11 @@ function renderFrequencyTable() {
     let statusClass = 'ok';
     let rowStyle = '';
 
-    if (remaining <= 0) {
+    if (!hasHistory) {
+      status = `${tf('لا يوجد سجل سابق')} · ${formatNumber(Math.max(0, remaining))} ${tf('كم')}`;
+      statusClass = 'ok';
+      rowStyle = 'background:#f8fafc;';
+    } else if (remaining <= 0) {
       status = tf('منتهي!');
       statusClass = 'urgent';
       rowStyle = 'background:#fff1f2;';
@@ -2026,7 +2281,7 @@ function renderFrequencyTable() {
       <tr style="${rowStyle}">
         <td><strong>${escapeHtml(typeLabel(type))}</strong></td>
         <td><input type="number" data-freq-type="${escapeHtml(type)}" value="${frequency}" min="1000" max="1000000" step="1000"></td>
-        <td>${lastKm > 0 ? `${formatNumber(lastKm)} ${escapeHtml(tf('كم'))}` : '—'}</td>
+        <td>${hasHistory ? `${formatNumber(lastKm)} ${escapeHtml(tf('كم'))}` : `<span class="muted">${escapeHtml(tf('لا يوجد سجل'))}</span>`}</td>
         <td><strong>${formatNumber(nextKm)} ${escapeHtml(tf('كم'))}</strong></td>
         <td><span class="status-text ${statusClass}">${escapeHtml(status)}</span></td>
         <td>
@@ -2056,6 +2311,7 @@ function updateAlertsGrid() {
   if (!grid) return;
 
   const alerts = Object.keys(AppState.frequencies)
+    .filter((type) => hasServiceHistory(type))
     .map((type) => ({ type, remaining: getKmRemaining(type) }))
     .filter((alert) => alert.remaining <= 3000)
     .sort((a, b) => a.remaining - b.remaining);
@@ -2154,6 +2410,9 @@ function applyFilters() {
           <button type="button" class="btn btn-soft" data-invoice-id="${escapeHtml(record.id)}">
             <i class="fa-solid fa-file-invoice"></i><span>${escapeHtml(tf('فاتورة'))}</span>
           </button>
+          <button type="button" class="icon-btn" data-edit-maint-id="${escapeHtml(record.id)}" title="${escapeHtml(tf('تعديل'))}" aria-label="${escapeHtml(tf('تعديل'))}">
+            <i class="fa-solid fa-pen"></i>
+          </button>
           <button type="button" class="icon-btn danger" data-delete-id="${escapeHtml(record.id)}" title="${escapeHtml(tf('حذف'))}" aria-label="${escapeHtml(tf('حذف'))}">
             <i class="fa-solid fa-trash"></i>
           </button>
@@ -2164,6 +2423,9 @@ function applyFilters() {
 
   container.querySelectorAll('[data-invoice-id]').forEach((button) => {
     button.addEventListener('click', () => generateInvoicePDF(button.getAttribute('data-invoice-id')));
+  });
+  container.querySelectorAll('[data-edit-maint-id]').forEach((button) => {
+    button.addEventListener('click', () => openEditMaintModal(button.getAttribute('data-edit-maint-id')));
   });
   container.querySelectorAll('[data-delete-id]').forEach((button) => {
     button.addEventListener('click', () => deleteMaintenance(button.getAttribute('data-delete-id')));
@@ -2541,9 +2803,16 @@ function initEventListeners() {
   document.getElementById('applyFilterBtn')?.addEventListener('click', applyFilters);
   document.getElementById('resetFilterBtn')?.addEventListener('click', resetFilters);
 
+  document.getElementById('closeEditMaintModalBtn')?.addEventListener('click', closeEditMaintModal);
+  document.getElementById('saveEditMaintBtn')?.addEventListener('click', saveEditedMaintenance);
+
   const modal = document.getElementById('typeModal');
   modal?.addEventListener('click', (event) => {
     if (event.target === modal) closeModal();
+  });
+  const editMaintModal = document.getElementById('editMaintModal');
+  editMaintModal?.addEventListener('click', (event) => {
+    if (event.target === editMaintModal) closeEditMaintModal();
   });
 
   document.addEventListener('keydown', (event) => {
