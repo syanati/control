@@ -335,8 +335,8 @@ input[type="date"]::-webkit-calendar-picker-indicator{cursor:pointer;opacity:.6}
   .logout-label{display:none}
   .page-head h2{font-size:1.2rem}
   .odometer-value{font-size:2rem}
-  .hero-vehicle .btn span{display:none}
-  .hero-vehicle .btn{width:42px;min-height:42px;padding:0}
+  .hero-vehicle{flex-wrap:wrap}
+  .hero-vehicle .btn{min-height:38px;padding:0 12px;font-size:.78rem}
   .filter-row select{max-width:none}
   .filter-row .btn{flex:1;min-width:100px}
   .select-row{flex-direction:column;align-items:stretch}
@@ -540,7 +540,7 @@ input[type="date"]::-webkit-calendar-picker-indicator{cursor:pointer;opacity:.6}
                 <strong id="heroVehicleName">-</strong>
                 <small id="heroVehicleMeta">-</small>
               </div>
-              <button type="button" class="btn btn-light" data-page="vehicles"><i class="fa-solid fa-arrow-left-right"></i><span data-tr="تغيير المركبة">تغيير المركبة</span></button>
+              <button type="button" class="btn btn-light" data-page="vehicles"><i class="fa-solid fa-right-left"></i><span data-tr="تغيير المركبة">تغيير المركبة</span></button>
             </div>
             <div class="odometer-block">
               <div class="odometer-value"><span id="totalKmDisplay">0</span><small data-tr="كم">كم</small></div>
@@ -1734,7 +1734,7 @@ function renderVehiclesList() {
         <select id="vehicleSelect">${options}</select>
       </div>
       <button type="button" class="btn btn-primary" id="changeVehicleBtn">
-        <i class="fa-solid fa-arrow-left-right"></i><span>${escapeHtml(tf('تغيير المركبة'))}</span>
+        <i class="fa-solid fa-right-left"></i><span>${escapeHtml(tf('تغيير المركبة'))}</span>
       </button>
       <button type="button" class="btn btn-ghost" id="renameVehicleBtn">
         <i class="fa-solid fa-pen"></i><span>${escapeHtml(tf('إعادة تسمية'))}</span>
