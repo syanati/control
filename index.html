@@ -1,4 +1,4 @@
-<!DOCTYPE html>
+﻿<!DOCTYPE html>
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="UTF-8">
@@ -118,6 +118,9 @@ h1,h2,h3,h4,p{margin-top:0}
 .lang-btn:hover{color:var(--brand-700)}
 .lang-btn.active{background:#fff;color:var(--brand-700);box-shadow:0 1px 4px rgba(15,23,42,.1)}
 .lang-btn[data-lang="ar"]{font-family:'Tajawal',sans-serif}
+.currency-btn{display:inline-flex;align-items:center;gap:7px;min-height:36px;padding:0 12px;border:1px solid var(--line);border-radius:10px;background:#fff;color:var(--ink-2);font-size:.74rem;font-weight:800;transition:.16s}
+.currency-btn:hover{border-color:#a7f3d0;background:var(--brand-50);color:var(--brand-700)}
+.currency-btn i{color:var(--brand);font-size:.78rem}
 
 /* ---------- App shell ---------- */
 .app{display:none}
@@ -346,6 +349,24 @@ input[type="date"]::-webkit-calendar-picker-indicator{cursor:pointer;opacity:.6}
 @media(prefers-reduced-motion:reduce){
   *,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important;scroll-behavior:auto!important}
 }
+
+/* Currency modal */
+.currency-modal-card{width:min(560px,100%);max-height:min(82vh,760px);display:flex;flex-direction:column}
+.currency-modal-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;margin-bottom:14px}
+.currency-modal-head h3{margin:0 0 4px}
+.currency-modal-head p{margin:0}
+.currency-list{overflow:auto;display:flex;flex-direction:column;gap:8px;padding-right:4px;margin-top:12px;min-height:120px}
+.currency-option{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;padding:12px 14px;border:1px solid var(--line);border-radius:14px;background:#fff;color:var(--ink);text-align:start;transition:.16s}
+.currency-option:hover{border-color:#a7f3d0;background:#f7fffb;transform:translateY(-1px)}
+.currency-option.active{border-color:#6ee7b7;background:var(--brand-50);box-shadow:inset 0 0 0 1px #6ee7b7}
+.currency-option-main{display:flex;align-items:center;gap:10px;min-width:0}
+.currency-option-name{font-size:.84rem;font-weight:700;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.currency-option-sub{font-size:.72rem;color:var(--muted)}
+.currency-option-code{display:inline-flex;align-items:center;justify-content:center;min-width:54px;padding:6px 10px;border-radius:999px;background:#f8fafc;border:1px solid var(--line);font-size:.72rem;font-weight:800;color:var(--ink-2);flex:0 0 auto}
+.currency-option.active .currency-option-code{background:#fff;color:var(--brand-700);border-color:#a7f3d0}
+.currency-option.auto{margin-top:2px}
+.currency-empty{padding:18px 12px;text-align:center;color:var(--muted);font-size:.82rem}
+@media(max-width:760px){.currency-btn span{max-width:52px;overflow:hidden;text-overflow:ellipsis}.currency-btn{min-height:34px;padding:0 8px;gap:5px}.currency-modal-card{padding:18px}}
 </style>
 </head>
 <body>
@@ -507,6 +528,9 @@ input[type="date"]::-webkit-calendar-picker-indicator{cursor:pointer;opacity:.6}
           <button type="button" class="lang-btn" data-lang="ar">ع</button>
           <button type="button" class="lang-btn" data-lang="en">EN</button>
         </div>
+        <button type="button" class="currency-btn" id="currencyBtn" aria-label="Currency">
+          <i class="fa-solid fa-coins"></i><span id="currencyBtnText">SAR</span>
+        </button>
         <div class="topbar-user">
           <div class="avatar" id="topbarAvatar">?</div>
           <span id="currentUserTop">-</span>
@@ -734,6 +758,28 @@ input[type="date"]::-webkit-calendar-picker-indicator{cursor:pointer;opacity:.6}
       <button type="button" class="btn btn-ghost" id="closeTypeModalBtn" data-tr="إلغاء">إلغاء</button>
       <button type="button" class="btn btn-primary" id="saveTypeBtn"><i class="fa-solid fa-check"></i><span data-tr="حفظ">حفظ</span></button>
     </div>
+  </div>
+</div>
+
+<!-- CURRENCY MODAL -->
+<div id="currencyModal" class="modal">
+  <div class="modal-card currency-modal-card">
+    <div class="currency-modal-head">
+      <div>
+        <h3 data-tr="العملة">العملة</h3>
+        <p data-tr="اختر عملتك أو استخدم الكشف التلقائي حسب منطقتك.">اختر عملتك أو استخدم الكشف التلقائي حسب منطقتك.</p>
+      </div>
+      <button type="button" class="icon-btn" id="closeCurrencyModalBtn" aria-label="Close"><i class="fa-solid fa-xmark"></i></button>
+    </div>
+    <div class="field" style="margin-bottom:12px">
+      <label class="field-label" for="currencySearch" data-tr="بحث عن عملة">بحث عن عملة</label>
+      <input type="text" id="currencySearch" placeholder="SAR, MAD, USD, Euro..." data-tr-placeholder="ابحث بالرمز أو الاسم...">
+    </div>
+    <button type="button" class="currency-option auto" id="currencyAutoBtn">
+      <span class="currency-option-main"><i class="fa-solid fa-wand-magic-sparkles"></i><span data-tr="كشف تلقائي">كشف تلقائي</span></span>
+      <span class="currency-option-code" id="currencyAutoLabel">AUTO</span>
+    </button>
+    <div class="currency-list" id="currencyList"></div>
   </div>
 </div>
 
@@ -1027,7 +1073,15 @@ const I18N = {
     'التكلفة الإجمالية': 'Total cost',
     'قطع الغيار': 'Spare parts',
     'اليد العاملة': 'Labor',
-    'المصروفات': 'Expenses'
+    'المصروفات': 'Expenses',
+    'العملة': 'Currency',
+    'اختر عملتك أو استخدم الكشف التلقائي حسب منطقتك.': 'Choose your currency, or use automatic detection based on your region.',
+    'بحث عن عملة': 'Search currency',
+    'ابحث بالرمز أو الاسم...': 'Search by code or name...',
+    'كشف تلقائي': 'Auto detect',
+    'تم تحديث العملة': 'Currency updated.',
+    'لا توجد نتائج': 'No results found',
+    'AUTO': 'AUTO'
   }
 };
 
@@ -1226,18 +1280,11 @@ function detectUserCurrency() {
   return 'SAR';
 }
 
-const DETECTED_CURRENCY = detectUserCurrency();
+let ACTIVE_CURRENCY = detectUserCurrency();
+let CURRENCY_MODE = localStorage.getItem('warchati_currency') ? 'manual' : 'auto';
 
 function getCurrencyCode() {
-  return DETECTED_CURRENCY || 'SAR';
-}
-
-function getCurrencySymbol() {
-  const code = getCurrencyCode();
-  if (currentLang === 'ar' && ARABIC_CURRENCY_SYMBOLS[code]) {
-    return ARABIC_CURRENCY_SYMBOLS[code];
-  }
-  return code;
+  return ACTIVE_CURRENCY || 'SAR';
 }
 
 function formatCost(value) {
@@ -1790,6 +1837,7 @@ function editType(type) {
 function closeModal() {
   document.getElementById('typeModal')?.classList.remove('active');
   document.getElementById('editMaintModal')?.classList.remove('active');
+  document.getElementById('currencyModal')?.classList.remove('active');
 }
 
 async function saveType() {
@@ -2228,6 +2276,157 @@ async function updateTotalKilometers() {
     console.error('Update odometer error:', error);
     showToast(tf('خطأ في تحديث العداد: ') + (error.message || ''), 'error');
   }
+}
+
+const CURRENCY_OPTIONS = [
+  { code:'SAR', name:'Saudi Riyal', nameAr:'ريال سعودي', symbol:'ر.س' },
+  { code:'AED', name:'UAE Dirham', nameAr:'درهم إماراتي', symbol:'د.إ' },
+  { code:'QAR', name:'Qatari Riyal', nameAr:'ريال قطري', symbol:'ر.ق' },
+  { code:'KWD', name:'Kuwaiti Dinar', nameAr:'دينار كويتي', symbol:'د.ك' },
+  { code:'BHD', name:'Bahraini Dinar', nameAr:'دينار بحريني', symbol:'د.ب' },
+  { code:'OMR', name:'Omani Rial', nameAr:'ريال عماني', symbol:'ر.ع' },
+  { code:'JOD', name:'Jordanian Dinar', nameAr:'دينار أردني', symbol:'د.أ' },
+  { code:'EGP', name:'Egyptian Pound', nameAr:'جنيه مصري', symbol:'ج.م' },
+  { code:'MAD', name:'Moroccan Dirham', nameAr:'درهم مغربي', symbol:'د.م' },
+  { code:'DZD', name:'Algerian Dinar', nameAr:'دينار جزائري', symbol:'د.ج' },
+  { code:'TND', name:'Tunisian Dinar', nameAr:'دينار تونسي', symbol:'د.ت' },
+  { code:'LYD', name:'Libyan Dinar', nameAr:'دينار ليبي', symbol:'د.ل' },
+  { code:'IQD', name:'Iraqi Dinar', nameAr:'دينار عراقي', symbol:'د.ع' },
+  { code:'LBP', name:'Lebanese Pound', nameAr:'ليرة لبنانية', symbol:'ل.ل' },
+  { code:'SYP', name:'Syrian Pound', nameAr:'ليرة سورية', symbol:'ل.س' },
+  { code:'YER', name:'Yemeni Rial', nameAr:'ريال يمني', symbol:'ر.ي' },
+  { code:'SDG', name:'Sudanese Pound', nameAr:'جنيه سوداني', symbol:'ج.س' },
+  { code:'MRU', name:'Mauritanian Ouguiya', nameAr:'أوقية موريتانية', symbol:'MRU' },
+  { code:'USD', name:'US Dollar', nameAr:'دولار أمريكي', symbol:'$' },
+  { code:'EUR', name:'Euro', nameAr:'يورو', symbol:'€' },
+  { code:'GBP', name:'British Pound', nameAr:'جنيه إسترليني', symbol:'£' },
+  { code:'CHF', name:'Swiss Franc', nameAr:'فرنك سويسري', symbol:'CHF' },
+  { code:'TRY', name:'Turkish Lira', nameAr:'ليرة تركية', symbol:'₺' },
+  { code:'CAD', name:'Canadian Dollar', nameAr:'دولار كندي', symbol:'CA$' },
+  { code:'AUD', name:'Australian Dollar', nameAr:'دولار أسترالي', symbol:'A$' },
+  { code:'NZD', name:'New Zealand Dollar', nameAr:'دولار نيوزيلندي', symbol:'NZ$' },
+  { code:'SEK', name:'Swedish Krona', nameAr:'كرونة سويدية', symbol:'kr' },
+  { code:'NOK', name:'Norwegian Krone', nameAr:'كرونة نرويجية', symbol:'kr' },
+  { code:'DKK', name:'Danish Krone', nameAr:'كرونة دنماركية', symbol:'kr' },
+  { code:'PLN', name:'Polish Zloty', nameAr:'زلوتي بولندي', symbol:'zł' },
+  { code:'CZK', name:'Czech Koruna', nameAr:'كرونة تشيكية', symbol:'Kč' },
+  { code:'HUF', name:'Hungarian Forint', nameAr:'فورنت مجري', symbol:'Ft' },
+  { code:'RON', name:'Romanian Leu', nameAr:'ليو روماني', symbol:'lei' },
+  { code:'RUB', name:'Russian Ruble', nameAr:'روبل روسي', symbol:'₽' },
+  { code:'UAH', name:'Ukrainian Hryvnia', nameAr:'هريفنيا أوكرانية', symbol:'₴' },
+  { code:'INR', name:'Indian Rupee', nameAr:'روبية هندية', symbol:'₹' },
+  { code:'PKR', name:'Pakistani Rupee', nameAr:'روبية باكستانية', symbol:'Rs' },
+  { code:'BDT', name:'Bangladeshi Taka', nameAr:'تاكا بنغلاديشية', symbol:'৳' },
+  { code:'CNY', name:'Chinese Yuan', nameAr:'يوان صيني', symbol:'¥' },
+  { code:'JPY', name:'Japanese Yen', nameAr:'ين ياباني', symbol:'¥' },
+  { code:'KRW', name:'South Korean Won', nameAr:'وون كوري', symbol:'₩' },
+  { code:'IDR', name:'Indonesian Rupiah', nameAr:'روبية إندونيسية', symbol:'Rp' },
+  { code:'MYR', name:'Malaysian Ringgit', nameAr:'رينغيت ماليزي', symbol:'RM' },
+  { code:'SGD', name:'Singapore Dollar', nameAr:'دولار سنغافوري', symbol:'S$' },
+  { code:'THB', name:'Thai Baht', nameAr:'بات تايلندي', symbol:'฿' },
+  { code:'PHP', name:'Philippine Peso', nameAr:'بيزو فلبيني', symbol:'₱' },
+  { code:'VND', name:'Vietnamese Dong', nameAr:'دونغ فيتنامي', symbol:'₫' },
+  { code:'HKD', name:'Hong Kong Dollar', nameAr:'دولار هونغ كونغ', symbol:'HK$' },
+  { code:'TWD', name:'Taiwan Dollar', nameAr:'دولار تايواني', symbol:'NT$' },
+  { code:'ZAR', name:'South African Rand', nameAr:'راند جنوب أفريقي', symbol:'R' },
+  { code:'NGN', name:'Nigerian Naira', nameAr:'نايرا نيجيرية', symbol:'₦' },
+  { code:'KES', name:'Kenyan Shilling', nameAr:'شلن كيني', symbol:'KSh' },
+  { code:'GHS', name:'Ghanaian Cedi', nameAr:'سيدي غاني', symbol:'GH₵' },
+  { code:'MXN', name:'Mexican Peso', nameAr:'بيزو مكسيكي', symbol:'MX$' },
+  { code:'BRL', name:'Brazilian Real', nameAr:'ريال برازيلي', symbol:'R$' },
+  { code:'ARS', name:'Argentine Peso', nameAr:'بيزو أرجنتيني', symbol:'AR$' },
+  { code:'CLP', name:'Chilean Peso', nameAr:'بيزو تشيلي', symbol:'CLP' },
+  { code:'COP', name:'Colombian Peso', nameAr:'بيزو كولومبي', symbol:'COP' },
+  { code:'PEN', name:'Peruvian Sol', nameAr:'سول بيروفي', symbol:'S/' },
+  { code:'UYU', name:'Uruguayan Peso', nameAr:'بيزو أوروغواي', symbol:'UYU' }
+];
+
+function getCurrencyOption(code) {
+  return CURRENCY_OPTIONS.find((c) => c.code === code) || { code, name: code, nameAr: code, symbol: code };
+}
+
+function getCurrencySymbol() {
+  const opt = getCurrencyOption(getCurrencyCode());
+  if (currentLang === 'ar' && (opt.symbol || '').length <= 4 && /[\u0600-\u06FF]/.test(opt.symbol)) return opt.symbol;
+  if (currentLang === 'ar' && ARABIC_CURRENCY_SYMBOLS[opt.code]) return ARABIC_CURRENCY_SYMBOLS[opt.code];
+  return opt.symbol || opt.code;
+}
+
+function updateCurrencyButton() {
+  const btnText = document.getElementById('currencyBtnText');
+  const autoLabel = document.getElementById('currencyAutoLabel');
+  const code = getCurrencyCode();
+  if (btnText) btnText.textContent = code;
+  if (autoLabel) {
+    const detected = detectUserCurrency();
+    autoLabel.textContent = CURRENCY_MODE === 'auto' ? ('AUTO · ' + detected) : ('AUTO (' + detected + ')');
+  }
+}
+
+function openCurrencyModal() {
+  const modal = document.getElementById('currencyModal');
+  const search = document.getElementById('currencySearch');
+  if (search) search.value = '';
+  renderCurrencyList('');
+  updateCurrencyButton();
+  modal?.classList.add('active');
+  window.setTimeout(() => search?.focus(), 80);
+}
+
+function closeCurrencyModal() {
+  document.getElementById('currencyModal')?.classList.remove('active');
+}
+
+function renderCurrencyList(filter) {
+  const list = document.getElementById('currencyList');
+  if (!list) return;
+  const q = String(filter || '').trim().toLowerCase();
+  const current = getCurrencyCode();
+  const items = CURRENCY_OPTIONS.filter((c) => {
+    if (!q) return true;
+    return c.code.toLowerCase().includes(q)
+      || c.name.toLowerCase().includes(q)
+      || (c.nameAr || '').includes(q)
+      || (c.symbol || '').toLowerCase().includes(q);
+  });
+
+  const autoBtn = document.getElementById('currencyAutoBtn');
+  if (autoBtn) autoBtn.classList.toggle('active', CURRENCY_MODE === 'auto');
+
+  if (!items.length) {
+    list.innerHTML = '<div class="currency-empty">' + escapeHtml(tf('لا توجد نتائج')) + '</div>';
+    return;
+  }
+
+  list.innerHTML = items.map((c) => {
+    const active = CURRENCY_MODE === 'manual' && c.code === current;
+    const name = currentLang === 'ar' ? (c.nameAr || c.name) : c.name;
+    const sub = currentLang === 'ar' ? c.name : (c.nameAr || '');
+    return '\n      <button type="button" class="currency-option ' + (active ? 'active' : '') + '" data-currency-code="' + escapeHtml(c.code) + '">\n        <span class="currency-option-main">\n          <span style="min-width:0">\n            <span class="currency-option-name" style="display:block">' + escapeHtml(name) + '</span>\n            <span class="currency-option-sub">' + escapeHtml(sub) + '</span>\n          </span>\n        </span>\n        <span class="currency-option-code">' + escapeHtml(c.code) + ' · ' + escapeHtml(c.symbol || c.code) + '</span>\n      </button>\n    ';
+  }).join('');
+
+  list.querySelectorAll('[data-currency-code]').forEach((btn) => {
+    btn.addEventListener('click', () => selectCurrency(btn.getAttribute('data-currency-code'), 'manual'));
+  });
+}
+
+function selectCurrency(code, mode) {
+  if (mode === 'auto') {
+    localStorage.removeItem('warchati_currency');
+    CURRENCY_MODE = 'auto';
+    ACTIVE_CURRENCY = detectUserCurrency();
+  } else {
+    const opt = getCurrencyOption(code);
+    ACTIVE_CURRENCY = opt.code;
+    CURRENCY_MODE = 'manual';
+    localStorage.setItem('warchati_currency', opt.code);
+  }
+  updateCurrencyButton();
+  updateCurrencyLabels();
+  updateDisplay();
+  updateChart();
+  renderCurrencyList(document.getElementById('currencySearch')?.value || '');
+  showToast(tf('تم تحديث العملة'));
 }
 
 /* ---------- Maintenance ---------- */
@@ -3126,6 +3325,11 @@ function initEventListeners() {
   document.getElementById('closeEditMaintModalBtn')?.addEventListener('click', closeEditMaintModal);
   document.getElementById('saveEditMaintBtn')?.addEventListener('click', saveEditedMaintenance);
 
+  document.getElementById('currencyBtn')?.addEventListener('click', openCurrencyModal);
+  document.getElementById('closeCurrencyModalBtn')?.addEventListener('click', closeCurrencyModal);
+  document.getElementById('currencyAutoBtn')?.addEventListener('click', () => selectCurrency(null, 'auto'));
+  document.getElementById('currencySearch')?.addEventListener('input', (event) => renderCurrencyList(event.target.value));
+
   const modal = document.getElementById('typeModal');
   modal?.addEventListener('click', (event) => {
     if (event.target === modal) closeModal();
@@ -3134,9 +3338,17 @@ function initEventListeners() {
   editMaintModal?.addEventListener('click', (event) => {
     if (event.target === editMaintModal) closeEditMaintModal();
   });
+  const currencyModal = document.getElementById('currencyModal');
+  currencyModal?.addEventListener('click', (event) => {
+    if (event.target === currencyModal) closeCurrencyModal();
+  });
 
   document.addEventListener('keydown', (event) => {
-    if (event.key === 'Escape') closeModal();
+    if (event.key === 'Escape') {
+      closeModal();
+      closeEditMaintModal();
+      closeCurrencyModal();
+    }
   });
 
   window.addEventListener('online', updateSyncPill);
@@ -3150,6 +3362,7 @@ function init() {
   initEventListeners();
   setTodayDate();
   updateSyncPill();
+  updateCurrencyButton();
   restoreSession();
 }
 
