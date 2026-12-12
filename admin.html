@@ -572,7 +572,10 @@
             const costs = months.map(m => monthlyMap.get(m));
             if(monthlyChart) monthlyChart.destroy();
             const ctx = document.getElementById('monthlyExpensesChart').getContext('2d');
-            monthlyChart = new Chart(ctx, { type: 'bar', data: { labels: months, datasets: [{ label: 'المصروفات (SAR)', data: costs, backgroundColor: '#10b981' }] } });
+                        const tz = (Intl.DateTimeFormat().resolvedOptions().timeZone || '');
+            const tzMap = {'Asia/Riyadh':'SAR','Asia/Dubai':'AED','Asia/Kuwait':'KWD','Asia/Qatar':'QAR','Asia/Bahrain':'BHD','Asia/Muscat':'OMR','Africa/Cairo':'EGP','Africa/Casablanca':'MAD','Africa/Algiers':'DZD','Africa/Tunis':'TND','Europe/London':'GBP','Europe/Istanbul':'TRY'};
+            let cur = tzMap[tz] || (tz.startsWith('Europe/') ? 'EUR' : (tz.startsWith('America/') ? 'USD' : 'SAR'));
+            monthlyChart = new Chart(ctx, { type: 'bar', data: { labels: months, datasets: [{ label: 'المصروفات ('+cur+')', data: costs, backgroundColor: '#10b981' }] } });
             
             // أنواع الصيانة الأكثر تكراراً
             const typeCount = new Map();
@@ -635,4 +638,5 @@
 </script>
 </body>
 </html>
+
 

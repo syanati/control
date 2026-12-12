@@ -630,12 +630,20 @@ input[type="date"]::-webkit-calendar-picker-indicator{cursor:pointer;opacity:.6}
               <input type="number" id="kilometers" min="0" step="1" inputmode="numeric" placeholder="العداد الحالي" data-tr-placeholder="العداد الحالي">
             </div>
             <div class="field">
-              <label class="field-label" for="cost" data-tr="التكلفة (ر.س)">التكلفة (ر.س)</label>
-              <input type="number" id="cost" min="0" step="0.01" inputmode="decimal" placeholder="التكلفة (ر.س)" data-tr-placeholder="التكلفة (ر.س)">
-            </div>
-            <div class="field">
               <label class="field-label" for="date" data-tr="التاريخ">التاريخ</label>
               <input type="date" id="date">
+            </div>
+            <div class="field">
+              <label class="field-label" for="partsCost" id="partsCostLabel" data-tr="تكلفة قطع الغيار">تكلفة قطع الغيار</label>
+              <input type="number" id="partsCost" min="0" step="0.01" inputmode="decimal" placeholder="0.00">
+            </div>
+            <div class="field">
+              <label class="field-label" for="laborCost" id="laborCostLabel" data-tr="تكلفة اليد العاملة">تكلفة اليد العاملة</label>
+              <input type="number" id="laborCost" min="0" step="0.01" inputmode="decimal" placeholder="0.00">
+            </div>
+            <div class="field full">
+              <label class="field-label" for="cost" id="totalCostLabel" data-tr="التكلفة الإجمالية">التكلفة الإجمالية</label>
+              <input type="number" id="cost" min="0" step="0.01" inputmode="decimal" placeholder="0.00">
             </div>
             <div class="field full">
               <label class="field-label" for="description" data-tr="ملاحظات">ملاحظات</label>
@@ -744,13 +752,21 @@ input[type="date"]::-webkit-calendar-picker-indicator{cursor:pointer;opacity:.6}
         <input type="number" id="editMaintKm" min="0" step="1" inputmode="numeric">
       </div>
       <div class="field">
-        <label class="field-label" for="editMaintCost" data-tr="التكلفة (ر.س)">التكلفة (ر.س)</label>
-        <input type="number" id="editMaintCost" min="0" step="0.01" inputmode="decimal">
+        <label class="field-label" for="editMaintDate" data-tr="التاريخ">التاريخ</label>
+        <input type="date" id="editMaintDate">
       </div>
-    </div>
-    <div class="field">
-      <label class="field-label" for="editMaintDate" data-tr="التاريخ">التاريخ</label>
-      <input type="date" id="editMaintDate">
+      <div class="field">
+        <label class="field-label" for="editMaintPartsCost" id="editPartsCostLabel" data-tr="تكلفة قطع الغيار">تكلفة قطع الغيار</label>
+        <input type="number" id="editMaintPartsCost" min="0" step="0.01" inputmode="decimal" placeholder="0.00">
+      </div>
+      <div class="field">
+        <label class="field-label" for="editMaintLaborCost" id="editLaborCostLabel" data-tr="تكلفة اليد العاملة">تكلفة اليد العاملة</label>
+        <input type="number" id="editMaintLaborCost" min="0" step="0.01" inputmode="decimal" placeholder="0.00">
+      </div>
+      <div class="field full">
+        <label class="field-label" for="editMaintCost" id="editTotalCostLabel" data-tr="التكلفة الإجمالية">التكلفة الإجمالية</label>
+        <input type="number" id="editMaintCost" min="0" step="0.01" inputmode="decimal" placeholder="0.00">
+      </div>
     </div>
     <div class="field">
       <label class="field-label" for="editMaintDesc" data-tr="ملاحظات">ملاحظات</label>
@@ -1005,7 +1021,13 @@ const I18N = {
     'قم بتحديث بيانات الصيانة ثم اضغط حفظ.': 'Update the maintenance details, then press Save.',
     'تم تحديث سجل الصيانة': 'Maintenance record updated.',
     'خطأ في تحديث سجل الصيانة: ': 'Error updating maintenance record: ',
-    'تعذر العثور على السجل': 'Record not found.'
+    'تعذر العثور على السجل': 'Record not found.',
+    'تكلفة قطع الغيار': 'Spare parts cost',
+    'تكلفة اليد العاملة': 'Labor cost',
+    'التكلفة الإجمالية': 'Total cost',
+    'قطع الغيار': 'Spare parts',
+    'اليد العاملة': 'Labor',
+    'المصروفات': 'Expenses'
   }
 };
 
@@ -1053,6 +1075,240 @@ function formatNumber(value) {
   const num = Number(value);
   if (!Number.isFinite(num)) return '0';
   return num.toLocaleString('en-US', { maximumFractionDigits: 2 });
+}
+
+/* ---------- Currency & Cost Breakdown ---------- */
+const TIMEZONE_CURRENCY_MAP = {
+  'Asia/Riyadh': 'SAR',
+  'Asia/Dubai': 'AED',
+  'Asia/Muscat': 'OMR',
+  'Asia/Kuwait': 'KWD',
+  'Asia/Qatar': 'QAR',
+  'Asia/Bahrain': 'BHD',
+  'Asia/Amman': 'JOD',
+  'Asia/Baghdad': 'IQD',
+  'Asia/Beirut': 'USD',
+  'Asia/Damascus': 'SYP',
+  'Asia/Aden': 'YER',
+  'Asia/Gaza': 'ILS',
+  'Asia/Hebron': 'ILS',
+  'Asia/Jerusalem': 'ILS',
+  'Africa/Cairo': 'EGP',
+  'Africa/Casablanca': 'MAD',
+  'Africa/El_Aaiun': 'MAD',
+  'Africa/Algiers': 'DZD',
+  'Africa/Tunis': 'TND',
+  'Africa/Tripoli': 'LYD',
+  'Africa/Khartoum': 'SDG',
+  'Africa/Nouakchott': 'MRU',
+  'Europe/London': 'GBP',
+  'Europe/Zurich': 'CHF',
+  'Europe/Istanbul': 'TRY',
+  'Europe/Stockholm': 'SEK',
+  'Europe/Oslo': 'NOK',
+  'Europe/Copenhagen': 'DKK',
+  'Europe/Warsaw': 'PLN',
+  'Europe/Bucharest': 'RON',
+  'Europe/Prague': 'CZK',
+  'Europe/Budapest': 'HUF',
+  'Europe/Moscow': 'RUB',
+  'America/Toronto': 'CAD',
+  'America/Vancouver': 'CAD',
+  'America/Montreal': 'CAD',
+  'America/Edmonton': 'CAD',
+  'America/Winnipeg': 'CAD',
+  'America/Halifax': 'CAD',
+  'America/Mexico_City': 'MXN',
+  'America/Monterrey': 'MXN',
+  'America/Tijuana': 'MXN',
+  'America/Cancun': 'MXN',
+  'America/Merida': 'MXN',
+  'America/Chihuahua': 'MXN',
+  'America/Mazatlan': 'MXN',
+  'America/Bogota': 'COP',
+  'America/Santiago': 'CLP',
+  'America/Lima': 'PEN',
+  'America/Sao_Paulo': 'BRL',
+  'America/Manaus': 'BRL',
+  'America/Fortaleza': 'BRL',
+  'America/Recife': 'BRL',
+  'America/Bahia': 'BRL',
+  'America/Costa_Rica': 'CRC',
+  'America/Santo_Domingo': 'DOP',
+  'America/Montevideo': 'UYU',
+  'America/La_Paz': 'BOB',
+  'America/Asuncion': 'PYG',
+  'America/Guatemala': 'GTQ',
+  'America/Tegucigalpa': 'HNL',
+  'Asia/Kolkata': 'INR',
+  'Asia/Calcutta': 'INR',
+  'Asia/Karachi': 'PKR',
+  'Asia/Dhaka': 'BDT',
+  'Asia/Shanghai': 'CNY',
+  'Asia/Chongqing': 'CNY',
+  'Asia/Tokyo': 'JPY',
+  'Asia/Seoul': 'KRW',
+  'Asia/Jakarta': 'IDR',
+  'Asia/Makassar': 'IDR',
+  'Asia/Jayapura': 'IDR',
+  'Asia/Kuala_Lumpur': 'MYR',
+  'Asia/Kuching': 'MYR',
+  'Asia/Singapore': 'SGD',
+  'Asia/Bangkok': 'THB',
+  'Asia/Manila': 'PHP',
+  'Asia/Ho_Chi_Minh': 'VND',
+  'Asia/Saigon': 'VND',
+  'Asia/Hong_Kong': 'HKD',
+  'Asia/Taipei': 'TWD',
+  'Pacific/Auckland': 'NZD',
+  'Africa/Johannesburg': 'ZAR',
+  'Africa/Lagos': 'NGN',
+  'Africa/Nairobi': 'KES'
+};
+
+const REGION_CURRENCY_MAP = {
+  SA: 'SAR', AE: 'AED', OM: 'OMR', KW: 'KWD', QA: 'QAR', BH: 'BHD', JO: 'JOD',
+  IQ: 'IQD', LB: 'USD', SY: 'SYP', YE: 'YER', EG: 'EGP', MA: 'MAD', DZ: 'DZD',
+  TN: 'TND', LY: 'LYD', SD: 'SDG', MR: 'MRU', ES: 'EUR', FR: 'EUR', DE: 'EUR',
+  IT: 'EUR', NL: 'EUR', BE: 'EUR', PT: 'EUR', AT: 'EUR', IE: 'EUR', GR: 'EUR',
+  FI: 'EUR', GB: 'GBP', UK: 'GBP', CH: 'CHF', TR: 'TRY', SE: 'SEK', NO: 'NOK',
+  DK: 'DKK', PL: 'PLN', RO: 'RON', CZ: 'CZK', HU: 'HUF', RU: 'RUB', US: 'USD',
+  CA: 'CAD', MX: 'MXN', CO: 'COP', AR: 'ARS', CL: 'CLP', PE: 'PEN', BR: 'BRL',
+  IN: 'INR', PK: 'PKR', BD: 'BDT', CN: 'CNY', JP: 'JPY', KR: 'KRW', ID: 'IDR',
+  MY: 'MYR', SG: 'SGD', TH: 'THB', PH: 'PHP', VN: 'VND', AU: 'AUD', NZ: 'NZD',
+  ZA: 'ZAR', NG: 'NGN', KE: 'KES'
+};
+
+const ARABIC_CURRENCY_SYMBOLS = {
+  SAR: 'ر.س',
+  AED: 'د.إ',
+  OMR: 'ر.ع',
+  KWD: 'د.ك',
+  QAR: 'ر.ق',
+  BHD: 'د.ب',
+  JOD: 'د.أ',
+  IQD: 'د.ع',
+  YER: 'ر.ي',
+  EGP: 'ج.م',
+  MAD: 'د.م',
+  DZD: 'د.ج',
+  TND: 'د.ت',
+  LYD: 'د.ل',
+  SDG: 'ج.س',
+  SYP: 'ل.س',
+  EUR: '€',
+  USD: '$',
+  GBP: '£'
+};
+
+function detectUserCurrency() {
+  try {
+    const saved = localStorage.getItem('warchati_currency');
+    if (saved) return saved;
+    const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || '';
+    if (tz && TIMEZONE_CURRENCY_MAP[tz]) return TIMEZONE_CURRENCY_MAP[tz];
+    if (tz.startsWith('America/Argentina/')) return 'ARS';
+    if (tz.startsWith('Australia/')) return 'AUD';
+    if (tz.startsWith('Europe/') || tz === 'Atlantic/Canary' || tz === 'Asia/Nicosia') return 'EUR';
+    if (tz.startsWith('America/') || tz === 'Pacific/Honolulu') return 'USD';
+
+    const langs = navigator.languages && navigator.languages.length ? navigator.languages : [navigator.language || ''];
+    for (const loc of langs) {
+      const m = /-([A-Za-z]{2})\b/.exec(String(loc));
+      if (m) {
+        const reg = m[1].toUpperCase();
+        if (REGION_CURRENCY_MAP[reg]) return REGION_CURRENCY_MAP[reg];
+      }
+    }
+  } catch (e) {
+    // fallback below
+  }
+  return 'SAR';
+}
+
+const DETECTED_CURRENCY = detectUserCurrency();
+
+function getCurrencyCode() {
+  return DETECTED_CURRENCY || 'SAR';
+}
+
+function getCurrencySymbol() {
+  const code = getCurrencyCode();
+  if (currentLang === 'ar' && ARABIC_CURRENCY_SYMBOLS[code]) {
+    return ARABIC_CURRENCY_SYMBOLS[code];
+  }
+  return code;
+}
+
+function formatCost(value) {
+  return `${(Number(value) || 0).toFixed(2)} ${getCurrencySymbol()}`;
+}
+
+function updateCurrencyLabels() {
+  const sym = getCurrencySymbol();
+  const pairs = [
+    ['partsCostLabel', 'تكلفة قطع الغيار'],
+    ['laborCostLabel', 'تكلفة اليد العاملة'],
+    ['totalCostLabel', 'التكلفة الإجمالية'],
+    ['editPartsCostLabel', 'تكلفة قطع الغيار'],
+    ['editLaborCostLabel', 'تكلفة اليد العاملة'],
+    ['editTotalCostLabel', 'التكلفة الإجمالية']
+  ];
+  pairs.forEach(([id, key]) => {
+    const el = document.getElementById(id);
+    if (el) el.textContent = `${tf(key)} (${sym})`;
+  });
+}
+
+function packMaintenanceDescription(notes, partsInputVal, laborInputVal) {
+  const cleanNotes = String(notes || '').replace(/\s*\[\[cost:p=[0-9.]+,l=[0-9.]+\]\]\s*$/g, '').trim();
+  const hasParts = partsInputVal !== '' && partsInputVal !== null && partsInputVal !== undefined && !Number.isNaN(Number(partsInputVal));
+  const hasLabor = laborInputVal !== '' && laborInputVal !== null && laborInputVal !== undefined && !Number.isNaN(Number(laborInputVal));
+  const parts = hasParts ? Math.max(0, Number(partsInputVal)) : 0;
+  const labor = hasLabor ? Math.max(0, Number(laborInputVal)) : 0;
+
+  if ((hasParts || hasLabor) && (parts > 0 || labor > 0)) {
+    const tag = `[[cost:p=${parts.toFixed(2)},l=${labor.toFixed(2)}]]`;
+    return cleanNotes ? `${cleanNotes}\n${tag}` : tag;
+  }
+  return cleanNotes;
+}
+
+function unpackMaintenanceRecord(record) {
+  const raw = String(record?.description || '');
+  const match = /\s*\[\[cost:p=([0-9.]+),l=([0-9.]+)\]\]\s*$/.exec(raw);
+  if (!match) {
+    return {
+      cleanDescription: raw.trim(),
+      partsCost: null,
+      laborCost: null,
+      hasBreakdown: false
+    };
+  }
+  const cleanDescription = raw.slice(0, match.index).trim();
+  return {
+    cleanDescription,
+    partsCost: Number(match[1]) || 0,
+    laborCost: Number(match[2]) || 0,
+    hasBreakdown: true
+  };
+}
+
+function syncTotalCostFromBreakdown(partsId, laborId, totalId) {
+  const partsEl = document.getElementById(partsId);
+  const laborEl = document.getElementById(laborId);
+  const totalEl = document.getElementById(totalId);
+  if (!partsEl || !laborEl || !totalEl) return;
+
+  const pRaw = partsEl.value.trim();
+  const lRaw = laborEl.value.trim();
+  if (pRaw === '' && lRaw === '') {
+    totalEl.value = '';
+    return;
+  }
+  const p = Math.max(0, parseFloat(pRaw) || 0);
+  const l = Math.max(0, parseFloat(lRaw) || 0);
+  totalEl.value = (p + l).toFixed(2);
 }
 
 function formatDate(value) {
@@ -1142,6 +1398,8 @@ function applyLanguage(lang) {
   document.querySelectorAll('[data-tr]').forEach((element) => {
     element.textContent = tf(element.dataset.tr);
   });
+
+  updateCurrencyLabels();
 
   document.querySelectorAll('[data-tr-placeholder]').forEach((element) => {
     element.setAttribute('placeholder', tf(element.dataset.trPlaceholder));
@@ -1976,6 +2234,8 @@ async function updateTotalKilometers() {
 async function addMaintenance() {
   const typeEl = document.getElementById('maintenanceTypeSelect');
   const kmEl = document.getElementById('kilometers');
+  const partsEl = document.getElementById('partsCost');
+  const laborEl = document.getElementById('laborCost');
   const costEl = document.getElementById('cost');
   const dateEl = document.getElementById('date');
   const descEl = document.getElementById('description');
@@ -1987,9 +2247,14 @@ async function addMaintenance() {
 
   const type = typeEl.value;
   const kilometers = parseInt(kmEl.value, 10);
-  const cost = parseFloat(costEl.value) || 0;
+  const partsRaw = partsEl ? partsEl.value.trim() : '';
+  const laborRaw = laborEl ? laborEl.value.trim() : '';
+  const costRaw = costEl.value.trim();
+  const cost = costRaw !== ''
+    ? (parseFloat(costRaw) || 0)
+    : (Math.max(0, parseFloat(partsRaw) || 0) + Math.max(0, parseFloat(laborRaw) || 0));
   const date = dateEl.value || todayISO();
-  const description = descEl.value.trim();
+  const description = packMaintenanceDescription(descEl.value, partsRaw, laborRaw);
 
   if (!type) {
     showToast(tf('اختر نوع الصيانة'), 'error');
@@ -2077,18 +2342,24 @@ function openEditMaintModal(id) {
     typeSelect.value = record.type || '';
   }
 
+  const unpacked = unpackMaintenanceRecord(record);
   const kmInput = document.getElementById('editMaintKm');
+  const partsInput = document.getElementById('editMaintPartsCost');
+  const laborInput = document.getElementById('editMaintLaborCost');
   const costInput = document.getElementById('editMaintCost');
   const dateInput = document.getElementById('editMaintDate');
   const descInput = document.getElementById('editMaintDesc');
   const idInput = document.getElementById('editMaintId');
 
   if (kmInput) kmInput.value = Number(record.kilometers) || 0;
+  if (partsInput) partsInput.value = unpacked.hasBreakdown ? unpacked.partsCost.toFixed(2) : '';
+  if (laborInput) laborInput.value = unpacked.hasBreakdown ? unpacked.laborCost.toFixed(2) : '';
   if (costInput) costInput.value = (Number(record.cost) || 0).toFixed(2);
   if (dateInput) dateInput.value = record.date || todayISO();
-  if (descInput) descInput.value = record.description || '';
+  if (descInput) descInput.value = unpacked.cleanDescription;
   if (idInput) idInput.value = String(record.id);
 
+  updateCurrencyLabels();
   document.getElementById('editMaintModal')?.classList.add('active');
 }
 
@@ -2100,9 +2371,15 @@ async function saveEditedMaintenance() {
   const id = document.getElementById('editMaintId')?.value;
   const type = document.getElementById('editMaintType')?.value || '';
   const kilometers = parseInt(document.getElementById('editMaintKm')?.value, 10);
-  const cost = parseFloat(document.getElementById('editMaintCost')?.value) || 0;
+  const partsRaw = document.getElementById('editMaintPartsCost')?.value.trim() || '';
+  const laborRaw = document.getElementById('editMaintLaborCost')?.value.trim() || '';
+  const costRaw = document.getElementById('editMaintCost')?.value.trim() || '';
+  const cost = costRaw !== ''
+    ? (parseFloat(costRaw) || 0)
+    : (Math.max(0, parseFloat(partsRaw) || 0) + Math.max(0, parseFloat(laborRaw) || 0));
   const date = document.getElementById('editMaintDate')?.value || todayISO();
-  const description = (document.getElementById('editMaintDesc')?.value || '').trim();
+  const rawDesc = document.getElementById('editMaintDesc')?.value || '';
+  const description = packMaintenanceDescription(rawDesc, partsRaw, laborRaw);
 
   if (!id) return;
   if (!type) {
@@ -2157,12 +2434,16 @@ async function saveEditedMaintenance() {
 }
 
 function clearForm() {
+  const partsCost = document.getElementById('partsCost');
+  const laborCost = document.getElementById('laborCost');
   const cost = document.getElementById('cost');
   const date = document.getElementById('date');
   const description = document.getElementById('description');
   const kmInput = document.getElementById('kilometers');
   const typeSelect = document.getElementById('maintenanceTypeSelect');
 
+  if (partsCost) partsCost.value = '';
+  if (laborCost) laborCost.value = '';
   if (cost) cost.value = '';
   if (date) date.value = todayISO();
   if (description) description.value = '';
@@ -2213,8 +2494,9 @@ function updateDisplay() {
   const totalCount = document.getElementById('totalCount');
   const totalCostEl = document.getElementById('totalCost');
   if (totalCount) totalCount.textContent = String(AppState.maintenances.length);
-  if (totalCostEl) totalCostEl.textContent = `${totalCost.toFixed(2)} SAR`;
+  if (totalCostEl) totalCostEl.textContent = formatCost(totalCost);
 
+  updateCurrencyLabels();
   updateAlertsGrid();
   applyFilters();
 
@@ -2395,6 +2677,11 @@ function applyFilters() {
     const remainingText = remaining <= 0
       ? tf('منتهي')
       : `${formatNumber(remaining)} ${tf('كم')} ${tf('متبقي')}`;
+    const unpacked = unpackMaintenanceRecord(record);
+    const breakdownBadges = unpacked.hasBreakdown ? `
+      <span class="badge"><i class="fa-solid fa-gears"></i>${escapeHtml(tf('قطع الغيار'))}: ${escapeHtml(formatCost(unpacked.partsCost))}</span>
+      <span class="badge"><i class="fa-solid fa-hand-holding-dollar"></i>${escapeHtml(tf('اليد العاملة'))}: ${escapeHtml(formatCost(unpacked.laborCost))}</span>
+    ` : '';
 
     return `
       <div class="maintenance-item">
@@ -2403,9 +2690,10 @@ function applyFilters() {
           <div class="badges">
             <span class="badge"><i class="fa-regular fa-calendar"></i>${escapeHtml(formatDate(record.date))}</span>
             <span class="badge"><i class="fa-solid fa-gauge-high"></i>${formatNumber(record.kilometers)} ${escapeHtml(tf('كم'))}</span>
-            <span class="badge cost"><i class="fa-solid fa-coins"></i>${(Number(record.cost) || 0).toFixed(2)} SAR</span>
+            <span class="badge cost"><i class="fa-solid fa-coins"></i>${escapeHtml(formatCost(record.cost))}</span>
+            ${breakdownBadges}
           </div>
-          <p class="maintenance-desc">${escapeHtml(record.description || tf('بدون ملاحظات'))}</p>
+          <p class="maintenance-desc">${escapeHtml(unpacked.cleanDescription || tf('بدون ملاحظات'))}</p>
           <div class="progress-bar"><div class="progress-fill ${progressClass}" style="width:${progress.toFixed(1)}%"></div></div>
           <small class="muted small">${escapeHtml(tf('الصيانة القادمة عند'))} ${formatNumber(nextKm)} ${escapeHtml(tf('كم'))} (${escapeHtml(remainingText)})</small>
         </div>
@@ -2465,12 +2753,13 @@ function updateChart() {
   });
   const values = months.map((month) => monthly[month]);
 
+  const curSym = getCurrencySymbol();
   AppState.expensesChart = new Chart(canvas.getContext('2d'), {
     type: 'bar',
     data: {
       labels,
       datasets: [{
-        label: tf('المصروفات (SAR)'),
+        label: `${tf('المصروفات')} (${curSym})`,
         data: values,
         backgroundColor: '#10b981',
         hoverBackgroundColor: '#059669',
@@ -2488,7 +2777,7 @@ function updateChart() {
         legend: { display: false },
         tooltip: {
           callbacks: {
-            label: (context) => `${formatNumber(context.parsed.y)} SAR`
+            label: (context) => `${formatNumber(context.parsed.y)} ${curSym}`
           }
         }
       },
@@ -2497,7 +2786,7 @@ function updateChart() {
           beginAtZero: true,
           grid: { color: '#eef2f1' },
           ticks: {
-            callback: (value) => `${formatNumber(value)} SAR`
+            callback: (value) => `${formatNumber(value)} ${curSym}`
           }
         },
         x: {
@@ -2613,6 +2902,17 @@ async function generateInvoicePDF(id) {
   const vehicleName = vehicle?.name || tf('سيارة');
   const brand = currentLang === 'en' ? 'Warchati' : 'ورشتي';
   const align = currentLang === 'ar' ? 'right' : 'left';
+  const unpacked = unpackMaintenanceRecord(record);
+  const breakdownRows = unpacked.hasBreakdown ? `
+      <tr>
+        <td colspan="2" style="padding:10px 12px;border-top:1px solid #e2e8f0;color:#475569;">${escapeHtml(tf('تكلفة قطع الغيار'))}</td>
+        <td style="padding:10px 12px;border-top:1px solid #e2e8f0;color:#475569;">${escapeHtml(formatCost(unpacked.partsCost))}</td>
+      </tr>
+      <tr>
+        <td colspan="2" style="padding:10px 12px;border-top:1px solid #e2e8f0;color:#475569;">${escapeHtml(tf('تكلفة اليد العاملة'))}</td>
+        <td style="padding:10px 12px;border-top:1px solid #e2e8f0;color:#475569;">${escapeHtml(formatCost(unpacked.laborCost))}</td>
+      </tr>
+  ` : '';
 
   const content = `
     <div style="border-bottom:3px solid #0f9d76;margin-bottom:20px;padding-bottom:12px;">
@@ -2633,10 +2933,11 @@ async function generateInvoicePDF(id) {
       <tr>
         <td style="padding:12px;border-top:1px solid #e2e8f0;">${escapeHtml(typeLabel(record.type))}</td>
         <td style="padding:12px;border-top:1px solid #e2e8f0;">${formatNumber(record.kilometers)} km</td>
-        <td style="padding:12px;border-top:1px solid #e2e8f0;">${(Number(record.cost) || 0).toFixed(2)} SAR</td>
+        <td style="padding:12px;border-top:1px solid #e2e8f0;"><strong>${escapeHtml(formatCost(record.cost))}</strong></td>
       </tr>
+      ${breakdownRows}
       <tr>
-        <td colspan="3" style="padding:12px;border-top:1px solid #e2e8f0;"><strong>${escapeHtml(tf('الملاحظات'))}:</strong> ${escapeHtml(record.description || tf('لا توجد'))}</td>
+        <td colspan="3" style="padding:12px;border-top:1px solid #e2e8f0;"><strong>${escapeHtml(tf('الملاحظات'))}:</strong> ${escapeHtml(unpacked.cleanDescription || tf('لا توجد'))}</td>
       </tr>
     </table>
     <div style="margin-top:30px;text-align:center;color:#64748b;">${escapeHtml(tf('شكراً لثقتكم بنا'))}</div>
@@ -2660,15 +2961,21 @@ async function generateFullReport() {
   const rows = AppState.maintenances
     .slice()
     .sort((a, b) => new Date(b.date || 0) - new Date(a.date || 0))
-    .map((record) => `
+    .map((record) => {
+      const unpacked = unpackMaintenanceRecord(record);
+      const breakdownNote = unpacked.hasBreakdown
+        ? `<div style="font-size:11px;color:#64748b;margin-top:2px;">${escapeHtml(tf('قطع الغيار'))}: ${escapeHtml(formatCost(unpacked.partsCost))} · ${escapeHtml(tf('اليد العاملة'))}: ${escapeHtml(formatCost(unpacked.laborCost))}</div>`
+        : '';
+      return `
       <tr>
         <td style="padding:10px;border-top:1px solid #e2e8f0;">${escapeHtml(formatDate(record.date))}</td>
         <td style="padding:10px;border-top:1px solid #e2e8f0;">${escapeHtml(typeLabel(record.type))}</td>
         <td style="padding:10px;border-top:1px solid #e2e8f0;">${formatNumber(record.kilometers)} km</td>
-        <td style="padding:10px;border-top:1px solid #e2e8f0;">${(Number(record.cost) || 0).toFixed(2)} SAR</td>
-        <td style="padding:10px;border-top:1px solid #e2e8f0;">${escapeHtml(record.description || '—')}</td>
+        <td style="padding:10px;border-top:1px solid #e2e8f0;">${escapeHtml(formatCost(record.cost))}${breakdownNote}</td>
+        <td style="padding:10px;border-top:1px solid #e2e8f0;">${escapeHtml(unpacked.cleanDescription || '—')}</td>
       </tr>
-    `).join('');
+    `;
+    }).join('');
 
   const content = `
     <div style="border-bottom:3px solid #0f9d76;padding-bottom:12px;">
@@ -2679,7 +2986,7 @@ async function generateFullReport() {
       <p><strong>${escapeHtml(tf('المركبة'))}:</strong> ${escapeHtml(vehicleName)}</p>
       <p><strong>${escapeHtml(tf('العداد الحالي'))}:</strong> ${formatNumber(AppState.vehicleKm)} km</p>
       <p><strong>${escapeHtml(tf('إجمالي الصيانات'))}:</strong> ${AppState.maintenances.length}</p>
-      <p><strong>${escapeHtml(tf('إجمالي المصروفات'))}:</strong> ${totalCost.toFixed(2)} SAR</p>
+      <p><strong>${escapeHtml(tf('إجمالي المصروفات'))}:</strong> ${escapeHtml(formatCost(totalCost))}</p>
     </div>
     <h3>${escapeHtml(tf('تفاصيل الصيانات'))}</h3>
     <table style="width:100%;border-collapse:collapse;border:1px solid #e2e8f0;">
@@ -2706,21 +3013,27 @@ async function generateFullReport() {
 /* ---------- Excel ---------- */
 function exportToExcel() {
   try {
+    const sym = getCurrencySymbol();
     const data = [[
       tf('التاريخ'),
       tf('نوع الصيانة'),
       tf('العداد (كم)'),
-      tf('التكلفة (SAR)'),
+      `${tf('تكلفة قطع الغيار')} (${sym})`,
+      `${tf('تكلفة اليد العاملة')} (${sym})`,
+      `${tf('التكلفة الإجمالية')} (${sym})`,
       tf('الملاحظات')
     ]];
 
     AppState.maintenances.forEach((record) => {
+      const unpacked = unpackMaintenanceRecord(record);
       data.push([
         formatDate(record.date),
         typeLabel(record.type),
         Number(record.kilometers) || 0,
+        unpacked.hasBreakdown ? unpacked.partsCost.toFixed(2) : '',
+        unpacked.hasBreakdown ? unpacked.laborCost.toFixed(2) : '',
         (Number(record.cost) || 0).toFixed(2),
-        record.description || ''
+        unpacked.cleanDescription || ''
       ]);
     });
 
@@ -2795,6 +3108,10 @@ function initEventListeners() {
   });
 
   document.getElementById('addMaintBtn')?.addEventListener('click', addMaintenance);
+  document.getElementById('partsCost')?.addEventListener('input', () => syncTotalCostFromBreakdown('partsCost', 'laborCost', 'cost'));
+  document.getElementById('laborCost')?.addEventListener('input', () => syncTotalCostFromBreakdown('partsCost', 'laborCost', 'cost'));
+  document.getElementById('editMaintPartsCost')?.addEventListener('input', () => syncTotalCostFromBreakdown('editMaintPartsCost', 'editMaintLaborCost', 'editMaintCost'));
+  document.getElementById('editMaintLaborCost')?.addEventListener('input', () => syncTotalCostFromBreakdown('editMaintPartsCost', 'editMaintLaborCost', 'editMaintCost'));
   document.getElementById('saveFreqBtn')?.addEventListener('click', saveFrequencies);
   document.getElementById('addTypeBtn')?.addEventListener('click', openAddTypeModal);
   document.getElementById('saveTypeBtn')?.addEventListener('click', saveType);
